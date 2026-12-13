@@ -1,1 +1,964 @@
+name: Build APK
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Create project files
+        run: |
+          mkdir -p .
+          cat > settings.gradle.kts <<'FILE_0_END'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "Diary"
+          include(":app")
+          FILE_0_END
+          mkdir -p .
+          cat > build.gradle.kts <<'FILE_1_END'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          FILE_1_END
+          mkdir -p .
+          cat > gradle.properties <<'FILE_2_END'
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          android.nonTransitiveRClass=true
+          FILE_2_END
+          mkdir -p app
+          cat > app/build.gradle.kts <<'FILE_3_END'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.horrons.diary"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.horrons.diary"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          FILE_3_END
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'FILE_4_END'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+              <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <receiver android:name=".AlarmReceiver" android:exported="false" />
+
+                  <receiver android:name=".BootReceiver" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                      </intent-filter>
+                  </receiver>
+              </application>
+          </manifest>
+          FILE_4_END
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/strings.xml <<'FILE_5_END'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">Мой дневник</string>
+          </resources>
+          FILE_5_END
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/colors.xml <<'FILE_6_END'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_bg">#0B8F7E</color>
+          </resources>
+          FILE_6_END
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'FILE_7_END'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_bg" />
+              <foreground android:drawable="@drawable/ic_fg" />
+          </adaptive-icon>
+          FILE_7_END
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/ic_fg.xml <<'FILE_8_END'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#FFFFFF" android:pathData="M34,38h40a4,4 0 0 1 4,4v28a4,4 0 0 1 -4,4H34a4,4 0 0 1 -4,-4V42a4,4 0 0 1 4,-4z" />
+              <path android:fillColor="#0B3B3A" android:pathData="M30,48h48v4H30z" />
+              <path android:fillColor="#FFC83D" android:pathData="M40,58h10v8H40z" />
+          </vector>
+          FILE_8_END
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/ic_stat.xml <<'FILE_9_END'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF" android:pathData="M12,2a2,2 0 0 0 -2,2v0.3C7.7,5.1 6,7.3 6,10v5l-2,2v1h16v-1l-2,-2v-5c0,-2.7 -1.7,-4.9 -4,-5.7V4a2,2 0 0 0 -2,-2zM12,22a2,2 0 0 0 2,-2h-4a2,2 0 0 0 2,2z" />
+          </vector>
+          FILE_9_END
+          mkdir -p app/src/main/java/com/horrons/diary
+          cat > app/src/main/java/com/horrons/diary/Scheduler.kt <<'FILE_10_END'
+          package com.horrons.diary
+
+          import android.app.AlarmManager
+          import android.app.PendingIntent
+          import android.content.Context
+          import android.content.Intent
+          import android.os.Build
+          import java.time.ZoneId
+          import java.time.ZonedDateTime
+
+          object Scheduler {
+              const val PREFS = "diary"
+
+              fun nextTrigger(hour: Int, minute: Int): Long {
+                  val zone = ZoneId.of("Europe/Moscow")
+                  val now = ZonedDateTime.now(zone)
+                  var t = now.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
+                  if (!t.isAfter(now)) t = t.plusDays(1)
+                  return t.toInstant().toEpochMilli()
+              }
+
+              private fun pending(ctx: Context): PendingIntent {
+                  val i = Intent(ctx, AlarmReceiver::class.java)
+                  return PendingIntent.getBroadcast(ctx, 1, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+              }
+
+              fun canExact(ctx: Context): Boolean {
+                  if (Build.VERSION.SDK_INT < 31) return true
+                  val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                  return am.canScheduleExactAlarms()
+              }
+
+              fun schedule(ctx: Context) {
+                  val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                  if (!p.getBoolean("enabled", false)) return
+                  val at = nextTrigger(p.getInt("hour", 15), p.getInt("minute", 0))
+                  val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                  if (canExact(ctx)) {
+                      am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(ctx))
+                  } else {
+                      val show = PendingIntent.getActivity(
+                          ctx, 2, Intent(ctx, MainActivity::class.java),
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                      am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), pending(ctx))
+                  }
+              }
+
+              fun cancel(ctx: Context) {
+                  val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                  am.cancel(pending(ctx))
+              }
+          }
+          FILE_10_END
+          mkdir -p app/src/main/java/com/horrons/diary
+          cat > app/src/main/java/com/horrons/diary/Notifier.kt <<'FILE_11_END'
+          package com.horrons.diary
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.Context
+          import android.content.Intent
+
+          object Notifier {
+              fun show(ctx: Context, force: Boolean) {
+                  val p = ctx.getSharedPreferences(Scheduler.PREFS, Context.MODE_PRIVATE)
+                  val summary = p.getString("summary", "") ?: ""
+                  if (summary.isBlank() && !force) return
+
+                  val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  nm.createNotificationChannel(
+                      NotificationChannel("homework", "Домашка", NotificationManager.IMPORTANCE_HIGH)
+                  )
+                  val body = if (summary.isBlank()) "Заданий нет. Напоминания работают." else summary
+                  val open = PendingIntent.getActivity(
+                      ctx, 0, Intent(ctx, MainActivity::class.java),
+                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  )
+                  val n = Notification.Builder(ctx, "homework")
+                      .setSmallIcon(R.drawable.ic_stat)
+                      .setContentTitle("15:00 · Время делать уроки")
+                      .setContentText(body.lines().first())
+                      .setStyle(Notification.BigTextStyle().bigText(body))
+                      .setContentIntent(open)
+                      .setAutoCancel(true)
+                      .setCategory(Notification.CATEGORY_REMINDER)
+                      .build()
+                  nm.notify(1, n)
+              }
+          }
+          FILE_11_END
+          mkdir -p app/src/main/java/com/horrons/diary
+          cat > app/src/main/java/com/horrons/diary/AlarmReceiver.kt <<'FILE_12_END'
+          package com.horrons.diary
+
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+
+          class AlarmReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  Notifier.show(context, false)
+                  Scheduler.schedule(context)
+              }
+          }
+          FILE_12_END
+          mkdir -p app/src/main/java/com/horrons/diary
+          cat > app/src/main/java/com/horrons/diary/BootReceiver.kt <<'FILE_13_END'
+          package com.horrons.diary
+
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+
+          class BootReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  Scheduler.schedule(context)
+              }
+          }
+          FILE_13_END
+          mkdir -p app/src/main/java/com/horrons/diary
+          cat > app/src/main/java/com/horrons/diary/MainActivity.kt <<'FILE_14_END'
+          package com.horrons.diary
+
+          import android.Manifest
+          import android.app.Activity
+          import android.app.NotificationManager
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.PowerManager
+          import android.provider.Settings
+          import android.webkit.JavascriptInterface
+          import android.webkit.WebView
+          import org.json.JSONObject
+
+          class MainActivity : Activity() {
+              private lateinit var web: WebView
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  window.statusBarColor = 0xFF0B3B3A.toInt()
+                  web = WebView(this)
+                  web.setBackgroundColor(0xFFEAF2F0.toInt())
+                  setContentView(web)
+                  web.settings.javaScriptEnabled = true
+                  web.settings.domStorageEnabled = true
+                  web.addJavascriptInterface(Bridge(), "Android")
+                  web.loadUrl("file:///android_asset/index.html")
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  Scheduler.schedule(this)
+                  web.evaluateJavascript("window.__nativeResume && window.__nativeResume()", null)
+              }
+
+              private fun prefs() = getSharedPreferences(Scheduler.PREFS, Context.MODE_PRIVATE)
+
+              private fun continueSetup() {
+                  if (Build.VERSION.SDK_INT >= 31 && !Scheduler.canExact(this)) {
+                      try {
+                          startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + packageName)))
+                      } catch (e: Exception) {
+                      }
+                  }
+                  Scheduler.schedule(this)
+              }
+
+              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  continueSetup()
+              }
+
+              inner class Bridge {
+                  @JavascriptInterface
+                  fun setSummary(text: String) {
+                      prefs().edit().putString("summary", text).apply()
+                  }
+
+                  @JavascriptInterface
+                  fun getState(): String {
+                      val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                      val o = JSONObject()
+                      o.put("native", true)
+                      o.put("enabled", prefs().getBoolean("enabled", false))
+                      o.put("notif", nm.areNotificationsEnabled())
+                      o.put("exact", Scheduler.canExact(this@MainActivity))
+                      o.put("battery", pm.isIgnoringBatteryOptimizations(packageName))
+                      return o.toString()
+                  }
+
+                  @JavascriptInterface
+                  fun enable(hour: Int, minute: Int) {
+                      runOnUiThread {
+                          prefs().edit().putBoolean("enabled", true).putInt("hour", hour).putInt("minute", minute).apply()
+                          if (Build.VERSION.SDK_INT >= 33 &&
+                              checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                          ) {
+                              requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+                          } else {
+                              continueSetup()
+                          }
+                      }
+                  }
+
+                  @JavascriptInterface
+                  fun disable() {
+                      runOnUiThread {
+                          prefs().edit().putBoolean("enabled", false).apply()
+                          Scheduler.cancel(this@MainActivity)
+                      }
+                  }
+
+                  @JavascriptInterface
+                  fun test() {
+                      runOnUiThread { Notifier.show(this@MainActivity, true) }
+                  }
+
+                  @JavascriptInterface
+                  fun batteryOptimization() {
+                      runOnUiThread {
+                          try {
+                              startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + packageName)))
+                          } catch (e: Exception) {
+                              try {
+                                  startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                              } catch (e2: Exception) {
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          FILE_14_END
+          mkdir -p app/src/main/assets
+          cat > app/src/main/assets/index.html <<'FILE_15_END'
+          <!doctype html>
+          <html lang="ru">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+          <title>Мой дневник</title>
+          <meta name="claude:search" content="Школьный дневник ученика: расписание уроков с чётными и нечётными неделями, домашние задания с напоминанием в 15:00 по Москве, оценки со средним баллом, список двоек, которые нужно пересдать, и компактный экран-виджет на сегодня. Данные хранятся в браузере.">
+          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;700&display=swap">
+          <style>
+          /* Layout: тёмно-бирюзовая шапка с датой и неделей, ниже карточки уроков с цветной плиткой времени, плавающая панель вкладок. */
+          :root{
+            --bg:#eaf2f0; --surface:#ffffff; --ink:#0d2022; --muted:#587074; --line:#d3e1de;
+            --accent:#0b8f7e; --accent-ink:#ffffff; --accent-soft:#d3f0ea;
+            --hero:#0b3b3a; --hero-ink:#f2fffc; --hero-mute:#9fd3cb;
+            --hi:#ffc83d; --hi-ink:#3a2900;
+            --good:#12805c; --good-soft:#d9f4e7; --warn:#9a5200; --warn-soft:#ffecc9; --bad:#c0262d; --bad-soft:#fde2e2;
+            --tile-l:90%; --tile-ink:32%; --dot-l:55%;
+            --shadow:0 6px 22px rgba(10,50,48,.10);
+            --font-display:"Unbounded","Onest",system-ui,sans-serif; --font-body:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif;
+          }
+          @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+            --bg:#081716; --surface:#102628; --ink:#e4f3f0; --muted:#88aaa5; --line:#1d3b3c;
+            --accent:#3fd8c1; --accent-ink:#04201c; --accent-soft:#14403e;
+            --hero:#0f3a38; --hero-ink:#f2fffc; --hero-mute:#8cc7bf; --hi:#ffd25e;
+            --good:#4fd3a2; --good-soft:#103527; --warn:#f0b35a; --warn-soft:#3a2a10; --bad:#ff8a90; --bad-soft:#40181b;
+            --tile-l:30%; --tile-ink:90%; --dot-l:72%; --shadow:0 6px 22px rgba(0,0,0,.35); color-scheme:dark}}
+          :root[data-theme="dark"]{
+            --bg:#081716; --surface:#102628; --ink:#e4f3f0; --muted:#88aaa5; --line:#1d3b3c;
+            --accent:#3fd8c1; --accent-ink:#04201c; --accent-soft:#14403e;
+            --hero:#0f3a38; --hero-ink:#f2fffc; --hero-mute:#8cc7bf; --hi:#ffd25e;
+            --good:#4fd3a2; --good-soft:#103527; --warn:#f0b35a; --warn-soft:#3a2a10; --bad:#ff8a90; --bad-soft:#40181b;
+            --tile-l:30%; --tile-ink:90%; --dot-l:72%; --shadow:0 6px 22px rgba(0,0,0,.35); color-scheme:dark}
+          *{box-sizing:border-box}
+          body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+            padding-block:14px 120px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+          .wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+          button,input,select,textarea{font:inherit;color:inherit}
+          button{cursor:pointer}
+          :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+          /* шапка */
+          .hero{background:var(--hero);color:var(--hero-ink);border-radius:24px;padding:18px 18px 16px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)}
+          .hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+          .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--hero-mute);font-weight:600}
+          .date{display:flex;align-items:baseline;gap:10px;margin-top:2px}
+          .date b{font-family:var(--font-display);font-size:44px;line-height:1;font-weight:700;letter-spacing:-.03em}
+          .date span{font-size:14px;color:var(--hero-mute);line-height:1.25}
+          .pill{border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.10);color:var(--hero-ink);border-radius:99px;padding:7px 13px;font-weight:600;font-size:13px;white-space:nowrap}
+          .stats{display:flex;flex-wrap:wrap;gap:8px}
+          .stat{background:rgba(255,255,255,.10);border-radius:12px;padding:6px 11px;font-size:13px;display:flex;gap:6px;align-items:center}
+          .stat b{font-family:var(--font-display);font-weight:500;font-size:14px}
+          .stat.alert{background:var(--hi);color:var(--hi-ink)}
+          .seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(255,255,255,.12);border-radius:14px;padding:4px;gap:4px}
+          .seg button{border:0;background:transparent;padding:9px 10px;border-radius:11px;font-weight:600;color:var(--hero-mute);display:flex;justify-content:center;align-items:center;gap:8px}
+          .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink)}
+          .now{font-size:10px;font-weight:700;background:var(--hi);color:var(--hi-ink);border-radius:99px;padding:1px 7px;text-transform:uppercase;letter-spacing:.04em}
+          .link{background:none;border:0;color:var(--accent);padding:0;text-decoration:underline;text-underline-offset:3px;font-size:13px}
+          .hero .link{color:var(--hero-mute)}
+
+          /* напоминание */
+          .remind{background:var(--hi);color:var(--hi-ink);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow)}
+          .remind h3{margin:0;font-family:var(--font-display);font-size:14px;font-weight:700}
+          .remind ul{margin:0;padding-left:18px;font-size:14px}
+          .remind .btn{background:var(--hi-ink);color:var(--hi);align-self:flex-start}
+
+          /* общее */
+          .days{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+          .days button{flex:1 0 auto;min-width:54px;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:1px;font-weight:600}
+          .days button small{font-weight:400;color:var(--muted);font-size:11px}
+          .days button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+          .days button[aria-pressed="true"] small{color:inherit;opacity:.85}
+          .days button.istoday:not([aria-pressed="true"]){border-color:var(--accent);color:var(--accent)}
+          .sec-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+          h2{font-family:var(--font-display);font-size:15px;margin:0;font-weight:500}
+          .btn{border:0;background:var(--accent);color:var(--accent-ink);padding:9px 15px;border-radius:12px;font-weight:600;font-size:14px}
+          .btn.ghost{background:var(--accent-soft);color:var(--accent)}
+          .btn.danger{background:var(--bad-soft);color:var(--bad)}
+          .list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+          .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px 12px 10px 10px;display:flex;gap:12px;align-items:center;min-width:0;box-shadow:0 1px 0 rgba(10,50,48,.03)}
+          .card.cur{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+          .tile{width:58px;flex:none;border-radius:13px;padding:8px 0;text-align:center;font-variant-numeric:tabular-nums;font-weight:600;line-height:1.15;
+            background:oklch(var(--tile-l) .08 var(--h,200));color:oklch(var(--tile-ink) .09 var(--h,200))}
+          .tile small{display:block;font-weight:400;font-size:11px;opacity:.8}
+          .dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;background:oklch(var(--dot-l) .15 var(--h,200))}
+          .grow{flex:1;min-width:0}
+          .title{font-weight:600;overflow-wrap:anywhere}
+          .sub{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+          .tag{font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;background:var(--accent);color:var(--accent-ink);white-space:nowrap;margin-left:6px;vertical-align:1px}
+          .tag.soft{background:var(--accent-soft);color:var(--accent)}
+          .iconbtn{border:1px solid var(--line);background:transparent;border-radius:10px;padding:6px 10px;font-size:13px;color:var(--muted);font-weight:500}
+          .empty{border:1.5px dashed var(--line);border-radius:18px;padding:24px 16px;text-align:center;color:var(--muted)}
+          .notice{background:var(--warn-soft);color:var(--warn);border-radius:14px;padding:10px 12px;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+          .hw.done .title{text-decoration:line-through;color:var(--muted)}
+          .chk{width:24px;height:24px;accent-color:var(--accent);flex:none}
+          .due{font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;white-space:nowrap}
+          .due.late{background:var(--bad-soft);color:var(--bad)} .due.soon{background:var(--warn-soft);color:var(--warn)} .due.ok{background:var(--accent-soft);color:var(--accent)}
+          .setting{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+
+          /* оценки */
+          .overall{display:flex;gap:14px;align-items:center;background:var(--accent);color:var(--accent-ink);border-radius:22px;padding:16px 18px;box-shadow:var(--shadow)}
+          .overall .big{font-family:var(--font-display);font-size:38px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+          .overall .lbl{font-size:12px;opacity:.85}
+          .retake{background:var(--bad-soft);border:1px solid var(--bad);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:10px}
+          .retake h2{color:var(--bad)}
+          .retake .card{border-color:transparent}
+          .subj{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 0 rgba(10,50,48,.03)}
+          .subj-head{display:flex;gap:12px;align-items:center}
+          .ring{width:58px;height:58px;flex:none;position:relative;display:grid;place-items:center}
+          .ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+          .ring .tr{stroke:var(--line)} .ring .pg{stroke:var(--c);stroke-linecap:round}
+          .ring b{font-family:var(--font-display);font-size:18px;font-weight:700;color:var(--c)}
+          .r5{--c:var(--good)} .r4{--c:var(--accent)} .r3{--c:var(--warn)} .r2{--c:var(--bad)} .r0{--c:var(--muted)}
+          .avg{font-family:var(--font-display);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+          .chips{display:flex;flex-wrap:wrap;gap:6px}
+          .chip{border:0;min-width:38px;height:38px;border-radius:11px;font-weight:700;font-variant-numeric:tabular-nums;padding:0 9px;position:relative}
+          .m5{background:var(--good-soft);color:var(--good)} .m4{background:var(--accent-soft);color:var(--accent)} .m3{background:var(--warn-soft);color:var(--warn)} .m2{background:var(--bad-soft);color:var(--bad)}
+          .chip.rt{box-shadow:inset 0 0 0 2px var(--bad)}
+          .hint{font-size:13px;color:var(--muted)}
+
+          /* виджет */
+          .widget{background:var(--hero);color:var(--hero-ink);border-radius:26px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)}
+          .widget .next{background:rgba(255,255,255,.10);border-radius:18px;padding:14px}
+          .widget .next .t{font-family:var(--font-display);font-size:22px;font-weight:700;margin:2px 0}
+          .widget .row{display:flex;gap:10px;align-items:center;font-size:14px;padding:6px 0;border-top:1px solid rgba(255,255,255,.12)}
+          .widget .row time{width:44px;color:var(--hero-mute);font-variant-numeric:tabular-nums;flex:none}
+          .widget h4{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--hero-mute)}
+          .widget .dot{--dot-l:75%}
+
+          nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;pointer-events:none;
+            padding:0 max(14px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+          nav.tabs[hidden]{display:none}
+          nav.tabs .in{pointer-events:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:6px;box-shadow:var(--shadow)}
+          nav.tabs button{border:0;background:transparent;padding:8px 4px;border-radius:18px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;position:relative}
+          nav.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+          nav.tabs button[aria-current="true"]{color:var(--accent-ink);background:var(--accent)}
+          .badge{position:absolute;top:2px;right:calc(50% - 26px);background:var(--bad);color:#fff;border-radius:99px;font-size:11px;min-width:18px;padding:0 5px;line-height:18px;text-align:center}
+          .badge[hidden]{display:none}
+
+          /* форма */
+          .modal{position:fixed;inset:0;z-index:50;background:rgba(5,20,20,.6);display:flex;padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));overflow-y:auto}
+          .modal[hidden]{display:none}
+          form.f{background:var(--surface);color:var(--ink);border-radius:24px;width:min(440px,100%);margin:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+          form.f h3{margin:0;font-family:var(--font-display);font-size:16px;font-weight:500}
+          label.fld{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+          label.fld[hidden]{display:none}
+          .fld input,.fld select,.fld textarea{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:15px;color:var(--ink);min-width:0;width:100%}
+          label.chkrow{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink)}
+          .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+          .err{background:var(--bad-soft);color:var(--bad);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:600}
+          .err[hidden]{display:none}
+          .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
+          .acts .sp{margin-right:auto}
+          @media (prefers-reduced-motion:no-preference){.card,.subj,.remind{animation:in .2s ease-out}@keyframes in{from{opacity:.3;transform:translateY(5px)}}}
+          [hidden]{display:none!important}
+          body{margin:0}
+          </style>
+
+          </head>
+          <body>
+          <div class="wrap">
+            <section class="hero" id="hero">
+              <div class="hero-top">
+                <div><div class="eyebrow">Мой дневник</div><div class="date"><b id="dNum"></b><span id="dTxt"></span></div></div>
+                <button class="pill" id="openWidget">Виджет</button>
+              </div>
+              <div class="stats" id="stats"></div>
+              <div id="weekctl">
+                <div class="seg" role="group" aria-label="Неделя">
+                  <button id="wEven" aria-pressed="false">Чётная <span class="now" hidden>сейчас</span></button>
+                  <button id="wOdd" aria-pressed="false">Нечётная <span class="now" hidden>сейчас</span></button>
+                </div>
+                <div style="margin-top:8px"><button class="link" id="flip">Неделя определена неверно? Поменять</button></div>
+              </div>
+            </section>
+            <div id="remindBox"></div>
+            <main id="view" style="display:flex;flex-direction:column;gap:14px"></main>
+          </div>
+
+          <nav class="tabs" aria-label="Разделы"><div class="in">
+            <button data-tab="sched"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>Уроки</button>
+            <button data-tab="hw"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 12h8M8 16h5"/></svg>Домашка<span class="badge" id="hwBadge" hidden></span></button>
+            <button data-tab="gr"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Оценки<span class="badge" id="grBadge" hidden></span></button>
+          </div></nav>
+
+          <div id="dlg" class="modal" hidden><form class="f" id="form"></form></div>
+
+          <script>
+          (function(){
+          var KEY='school-diary-v1';
+          var DAYS=['Пн','Вт','Ср','Чт','Пт','Сб'];
+          var DAYS_FULL=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+          var MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+          var $=function(s,r){return (r||document).querySelector(s)};
+          var uid=function(){return Math.random().toString(36).slice(2,9)};
+          function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+          function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+          function addDays(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x}
+          function isoWeek(d){var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));var n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);var y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)}
+          function toMin(t){var p=(t||'0:0').split(':');return (+p[0])*60+(+p[1])}
+
+          function sample(){
+            var L=function(day,s,e,sub,room,weeks){return {id:uid(),day:day,start:s,end:e,subject:sub,room:room,weeks:weeks||'all'}};
+            return {sample:true,flip:false,remind:true,lastRemind:'',
+              lessons:[
+                L(0,'08:30','09:15','Математика','212'),L(0,'09:25','10:10','Русский язык','105'),L(0,'10:30','11:15','Физика','301','even'),L(0,'10:30','11:15','История','208','odd'),
+                L(1,'08:30','09:15','Английский язык','Каб. 4'),L(1,'09:25','10:10','Литература','105'),L(1,'10:30','11:15','Информатика','Каб. 7'),
+                L(2,'08:30','09:15','Алгебра','212'),L(2,'09:25','10:10','Физкультура','Зал'),L(2,'10:30','11:15','Химия','314','odd'),
+                L(3,'08:30','09:15','Геометрия','212'),L(3,'09:25','10:10','Биология','317'),L(3,'10:30','11:15','Английский язык','Каб. 4'),
+                L(4,'08:30','09:15','Русский язык','105'),L(4,'09:25','10:10','Математика','212'),L(4,'10:30','11:15','Классный час','105','even')
+              ],
+              hw:[
+                {id:uid(),subject:'Математика',text:'№ 245–248, выучить формулы',due:iso(addDays(new Date(),1)),done:false},
+                {id:uid(),subject:'Русский язык',text:'Упражнение 87, правило на стр. 52',due:iso(addDays(new Date(),2)),done:false},
+                {id:uid(),subject:'Английский язык',text:'Слова Unit 5, письменно упр. 3',due:iso(addDays(new Date(),-1)),done:true}
+              ],
+              grades:[
+                {id:uid(),subject:'Математика',value:5,weight:2,note:'Контрольная'},{id:uid(),subject:'Математика',value:4,weight:1,note:''},{id:uid(),subject:'Математика',value:5,weight:1,note:''},
+                {id:uid(),subject:'Русский язык',value:4,weight:1,note:'Диктант'},{id:uid(),subject:'Русский язык',value:2,weight:1,note:'Проверочная',retake:true},{id:uid(),subject:'Русский язык',value:4,weight:1,note:''},
+                {id:uid(),subject:'Физика',value:5,weight:1,note:''},{id:uid(),subject:'Физика',value:4,weight:1,note:''}
+              ]};
+          }
+          var S;
+          try{var raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw)}catch(e){}
+          if(!S||!S.lessons)S=sample();
+          if(S.remind===undefined)S.remind=true;
+          if(S.lastRemind===undefined)S.lastRemind='';
+          function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+          var now=new Date();
+          function tick(){now=new Date()}
+          function todayIdx(){return (now.getDay()+6)%7}
+          function currentEven(){var e=isoWeek(now)%2===0;return S.flip?!e:e}
+          var UI={tab:'sched',even:currentEven(),day:Math.min(todayIdx(),5),widget:false};
+
+          function hue(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return h}
+          function dot(s){return '<span class="dot" style="--h:'+hue(s)+'"></span>'}
+          function subjects(){var m={};S.lessons.forEach(function(l){m[l.subject]=1});S.grades.forEach(function(g){m[g.subject]=1});S.hw.forEach(function(h){m[h.subject]=1});return Object.keys(m).sort(function(a,b){return a.localeCompare(b,'ru')})}
+          function isRetake(g){return g.retake===undefined?g.value<=2:!!g.retake}
+          function retakes(){return S.grades.filter(isRetake)}
+          function openHw(){return S.hw.filter(function(h){return !h.done}).sort(function(a,b){return (a.due||'9').localeCompare(b.due||'9')})}
+
+          /* ---------- расписание ---------- */
+          function lessonsFor(day,even){return S.lessons.filter(function(l){return l.day===day&&(l.weeks==='all'||(l.weeks==='even')===even)}).sort(function(a,b){return a.start.localeCompare(b.start)})}
+          function lessonState(l){
+            if(todayIdx()!==UI.day||UI.even!==currentEven())return '';
+            var m=now.getHours()*60+now.getMinutes();
+            return (toMin(l.start)<=m&&m<toMin(l.end))?'cur':'';
+          }
+          function renderSched(){
+            var ti=todayIdx(),html='<div class="days" role="group" aria-label="День недели">';
+            DAYS.forEach(function(d,i){html+='<button data-day="'+i+'" aria-pressed="'+(UI.day===i)+'" class="'+(i===ti&&UI.even===currentEven()?'istoday':'')+'">'+d+'<small>'+lessonsFor(i,UI.even).length+' ур.</small></button>'});
+            html+='</div>';
+            var ls=lessonsFor(UI.day,UI.even);
+            html+='<div class="sec-head"><h2>'+DAYS_FULL[UI.day]+'</h2><button class="btn" id="addLesson">+ Урок</button></div>';
+            if(!ls.length)html+='<div class="empty">В этот день уроков нет.<br>Нажми «+ Урок», чтобы добавить.</div>';
+            else{
+              var m=now.getHours()*60+now.getMinutes(),isToday=ti===UI.day&&UI.even===currentEven(),nextId=null;
+              if(isToday){var nx=ls.find(function(l){return toMin(l.start)>m});if(nx)nextId=nx.id}
+              html+='<ul class="list">'+ls.map(function(l){
+                var o=S.hw.filter(function(h){return h.subject===l.subject&&!h.done}).length,st=lessonState(l);
+                return '<li class="card'+(st?' cur':'')+'"><div class="tile" style="--h:'+hue(l.subject)+'">'+esc(l.start)+'<small>'+esc(l.end)+'</small></div><div class="grow"><div class="title">'+esc(l.subject)+(st?'<span class="tag">идёт</span>':'')+(l.id===nextId?'<span class="tag soft">дальше</span>':'')+'</div><div class="sub">'+(l.room?'Каб. '+esc(String(l.room).replace(/^каб\.?\s*/i,'')):'Кабинет не указан')+(l.weeks!=='all'?' · только '+(l.weeks==='even'?'чётная':'нечётная'):'')+(o?' · ДЗ: '+o:'')+'</div></div><button class="iconbtn" data-hwfor="'+l.id+'" aria-label="Добавить домашку">+ДЗ</button><button class="iconbtn" data-edit="'+l.id+'" aria-label="Изменить урок">Изм.</button></li>';
+              }).join('')+'</ul>';
+            }
+            return html;
+          }
+          function lessonForm(id){
+            var l=S.lessons.find(function(x){return x.id===id})||{day:UI.day,start:'08:30',end:'09:15',subject:'',room:'',weeks:'all'};
+            var opts=DAYS_FULL.map(function(d,i){return '<option value="'+i+'"'+(l.day===i?' selected':'')+'>'+d+'</option>'}).join('');
+            openForm('<h3>'+(id?'Урок':'Новый урок')+'</h3>'+subjField(l.subject)+
+             '<div class="row2"><label class="fld">Начало<input id="f_start" type="time" value="'+l.start+'"></label><label class="fld">Конец<input id="f_end" type="time" value="'+l.end+'"></label></div>'+
+             '<div class="row2"><label class="fld">День<select id="f_day">'+opts+'</select></label><label class="fld">Кабинет<input id="f_room" value="'+esc(l.room)+'" placeholder="212"></label></div>'+
+             '<label class="fld">Недели<select id="f_weeks"><option value="all"'+(l.weeks==='all'?' selected':'')+'>Каждую неделю</option><option value="even"'+(l.weeks==='even'?' selected':'')+'>Только чётные</option><option value="odd"'+(l.weeks==='odd'?' selected':'')+'>Только нечётные</option></select></label>'+
+             '<div class="err" id="f_err" role="alert" hidden></div><div class="acts">'+(id?'<button type="button" class="btn danger sp" id="f_del">Удалить</button>':'')+'<button type="button" class="btn ghost" id="f_cancel">Отмена</button><button class="btn" type="button" id="f_save">Сохранить</button></div>',
+             function(){
+               var o={id:id||uid(),day:+$('#f_day').value,start:$('#f_start').value,end:$('#f_end').value,subject:getSubject(),room:$('#f_room').value.trim(),weeks:$('#f_weeks').value};
+               if(!o.subject)return 'Выбери предмет или впиши название.';
+               if(!o.start||!o.end)return 'Укажи время начала и конца.';
+               if(id)S.lessons=S.lessons.map(function(x){return x.id===id?o:x});else S.lessons.push(o);
+               UI.day=o.day;if(o.weeks!=='all')UI.even=o.weeks==='even';
+               return true;
+             },id?function(){S.lessons=S.lessons.filter(function(x){return x.id!==id})}:null);
+          }
+
+          /* ---------- домашка ---------- */
+          function dueInfo(due,done){
+            if(!due)return {t:'без срока',c:'ok',diff:999};
+            var d=new Date(due+'T00:00:00'),t0=new Date(iso(now)+'T00:00:00'),diff=Math.round((d-t0)/864e5);
+            var txt=d.getDate()+' '+MONTHS[d.getMonth()].slice(0,3);
+            if(done)return {t:txt,c:'ok',diff:diff};
+            if(diff<0)return {t:'просрочено · '+txt,c:'late',diff:diff};
+            if(diff===0)return {t:'сегодня',c:'soon',diff:diff};
+            if(diff===1)return {t:'завтра',c:'soon',diff:diff};
+            return {t:txt,c:'ok',diff:diff};
+          }
+          function renderHw(){
+            var open=openHw(),done=S.hw.filter(function(h){return h.done}).sort(function(a,b){return (b.due||'').localeCompare(a.due||'')});
+            function item(h){var di=dueInfo(h.due,h.done);
+              return '<li class="card hw'+(h.done?' done':'')+'"><input class="chk" type="checkbox" data-done="'+h.id+'" '+(h.done?'checked':'')+' aria-label="Выполнено"><div class="grow"><div class="title">'+esc(h.text)+'</div><div class="sub">'+dot(h.subject)+' '+esc(h.subject)+'</div></div><span class="due '+di.c+'">'+di.t+'</span><button class="iconbtn" data-hwedit="'+h.id+'" aria-label="Изменить">Изм.</button></li>'}
+            var html='<div class="sec-head"><h2>Нужно сделать · '+open.length+'</h2><button class="btn" id="addHw">+ Задание</button></div>';
+            html+=open.length?'<ul class="list">'+open.map(item).join('')+'</ul>':'<div class="empty">Всё сделано. Можно отдыхать.</div>';
+            if(done.length){html+='<div class="sec-head"><h2>Готово</h2><button class="link" id="clearDone">Убрать выполненные</button></div><ul class="list">'+done.map(item).join('')+'</ul>'}
+            html+=nativeCard();
+            html+='<label class="setting"><input class="chk" type="checkbox" id="remindToggle" '+(S.remind?'checked':'')+'><div class="grow"><div class="title">Напоминание в 15:00 по Москве</div><div class="sub">Появляется наверху, когда приложение открыто. По твоему времени это '+localTimeOf15()+'.</div></div></label>';
+            return html;
+          }
+          function hwForm(id,subject){
+            var h=S.hw.find(function(x){return x.id===id})||{subject:subject||'',text:'',due:iso(addDays(now,1)),done:false};
+            openForm('<h3>'+(id?'Домашнее задание':'Новое задание')+'</h3>'+subjField(h.subject)+
+             '<label class="fld">Что задали<textarea id="f_text" rows="3" placeholder="Номера, страницы, что выучить">'+esc(h.text)+'</textarea></label>'+
+             '<label class="fld">Сдать до<input id="f_due" type="date" value="'+esc(h.due||'')+'"></label>'+
+             '<div class="err" id="f_err" role="alert" hidden></div><div class="acts">'+(id?'<button type="button" class="btn danger sp" id="f_del">Удалить</button>':'')+'<button type="button" class="btn ghost" id="f_cancel">Отмена</button><button class="btn" type="button" id="f_save">Сохранить</button></div>',
+             function(){
+               var o={id:id||uid(),subject:getSubject(),text:$('#f_text').value.trim(),due:$('#f_due').value,done:h.done};
+               if(!o.subject)return 'Выбери предмет или впиши название.';
+               if(!o.text)return 'Напиши, что задали.';
+               if(id)S.hw=S.hw.map(function(x){return x.id===id?o:x});else S.hw.push(o);return true;
+             },id?function(){S.hw=S.hw.filter(function(x){return x.id!==id})}:null);
+          }
+
+          /* ---------- оценки ---------- */
+          function stats(list){var W=0,Sm=0;list.forEach(function(g){W+=g.weight;Sm+=g.value*g.weight});return {W:W,S:Sm,avg:W?Sm/W:0}}
+          function markOf(avg){return avg?Math.min(5,Math.max(2,Math.floor(avg+0.5))):0}
+          function fmt(n){return n.toFixed(2).replace('.',',')}
+          function needFives(st){
+            if(!st.W)return '';
+            var m=markOf(st.avg);
+            if(m>=5)return st.avg>=4.5?'Держишь пятёрку.':'';
+            var t=m+0.5,n=Math.ceil((t*st.W-st.S)/(5-t)-1e-9);if(n<1)n=1;
+            var w=n%10===1&&n%100!==11?'пятёрка':(n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'пятёрки':'пятёрок');
+            return 'До «'+(m+1)+'» нужно ещё '+n+' '+w+' (вес 1) подряд.';
+          }
+          function ring(avg,m){
+            var C=2*Math.PI*24,p=avg?Math.min(1,avg/5):0;
+            return '<div class="ring r'+m+'"><svg viewBox="0 0 58 58"><circle class="tr" cx="29" cy="29" r="24" fill="none" stroke-width="6"/><circle class="pg" cx="29" cy="29" r="24" fill="none" stroke-width="6" stroke-dasharray="'+(C*p).toFixed(1)+' '+C.toFixed(1)+'"/></svg><b>'+(m||'–')+'</b></div>';
+          }
+          function renderGr(){
+            var subs=subjects();
+            var rows=subs.map(function(s){return {s:s,list:S.grades.filter(function(g){return g.subject===s})}}).filter(function(r){return r.list.length||S.lessons.some(function(l){return l.subject===r.s})});
+            var avgs=rows.filter(function(r){return r.list.length}).map(function(r){return stats(r.list).avg});
+            var overall=avgs.length?avgs.reduce(function(a,b){return a+b},0)/avgs.length:0;
+            var html='<div class="sec-head"><h2>Оценки</h2><button class="btn" id="addGr">+ Оценка</button></div>';
+            html+='<div class="overall"><div><div class="lbl">Средний балл по всем предметам</div><div class="big">'+(overall?fmt(overall):'—')+'</div></div><div style="margin-left:auto;font-size:13px;text-align:right;opacity:.9">оценок: '+S.grades.length+'<br>предметов: '+avgs.length+'</div></div>';
+            var rt=retakes();
+            if(rt.length){
+              html+='<div class="retake"><h2>Нужно пересдать · '+rt.length+'</h2><ul class="list">'+rt.map(function(g){
+                return '<li class="card"><div class="tile" style="--h:'+hue(g.subject)+';font-family:var(--font-display);font-size:20px">'+g.value+'</div><div class="grow"><div class="title">'+esc(g.subject)+'</div><div class="sub">'+esc(g.note||'Без заметки')+'</div></div><button class="btn" data-retake="'+g.id+'">Пересдал(а)</button></li>';
+              }).join('')+'</ul></div>';
+            }
+            html+='<ul class="list">'+rows.map(function(r){
+              var st=stats(r.list),m=markOf(st.avg);
+              var chips=r.list.map(function(g){return '<button class="chip m'+g.value+(isRetake(g)?' rt':'')+'" data-gedit="'+g.id+'" aria-label="Оценка '+g.value+', изменить" title="'+esc(g.note||'')+'">'+g.value+(g.weight>1?'<sup style="font-size:10px;margin-left:1px">×'+g.weight+'</sup>':'')+'</button>'}).join('');
+              return '<li class="subj"><div class="subj-head">'+ring(st.avg,m)+'<div class="grow"><div class="title">'+esc(r.s)+'</div><div class="sub">'+(r.list.length?'Средний балл':'Пока нет оценок')+'</div></div><div class="avg">'+(r.list.length?fmt(st.avg):'')+'</div></div>'+
+                (r.list.length?'<div class="chips">'+chips+'</div><div class="hint">'+esc(needFives(st))+' Нажми на оценку, чтобы изменить или удалить.</div>':'<div><button class="link" data-addfor="'+esc(r.s)+'">Добавить первую оценку</button></div>')+'</li>';
+            }).join('')+'</ul>';
+            html+='<p class="hint">Среднее считается с учётом веса: контрольная с весом 2 считается как две оценки. Красная рамка у оценки значит «нужно пересдать».</p>';
+            return html;
+          }
+          function grForm(id,subject){
+            var g=S.grades.find(function(x){return x.id===id})||{subject:subject||'',value:5,weight:1,note:''};
+            var rtv=id?isRetake(g):false;
+            var vals=[5,4,3,2].map(function(v){return '<option value="'+v+'"'+(g.value===v?' selected':'')+'>'+v+'</option>'}).join('');
+            var ws=[1,2,3].map(function(v){return '<option value="'+v+'"'+(g.weight===v?' selected':'')+'>'+v+(v===1?' (обычная)':v===2?' (контрольная)':' (экзамен)')+'</option>'}).join('');
+            openForm('<h3>'+(id?'Изменить оценку':'Новая оценка')+'</h3>'+subjField(g.subject)+
+             '<div class="row2"><label class="fld">Оценка<select id="f_value">'+vals+'</select></label><label class="fld">Вес<select id="f_weight">'+ws+'</select></label></div>'+
+             '<label class="fld">Заметка<input id="f_note" value="'+esc(g.note)+'" placeholder="Контрольная, диктант, ответ у доски"></label>'+
+             '<label class="chkrow"><input class="chk" type="checkbox" id="f_retake" '+(rtv?'checked':'')+'>Нужно пересдать</label>'+
+             '<div class="err" id="f_err" role="alert" hidden></div><div class="acts">'+(id?'<button type="button" class="btn danger sp" id="f_del">Удалить</button>':'')+'<button type="button" class="btn ghost" id="f_cancel">Отмена</button><button class="btn" type="button" id="f_save">Сохранить</button></div>',
+             function(){
+               var o={id:id||uid(),subject:getSubject(),value:+$('#f_value').value,weight:+$('#f_weight').value,note:$('#f_note').value.trim(),retake:$('#f_retake').checked};
+               if(!o.subject)return 'Выбери предмет или впиши название.';
+               if(id)S.grades=S.grades.map(function(x){return x.id===id?o:x});else S.grades.push(o);return true;
+             },id?function(){S.grades=S.grades.filter(function(x){return x.id!==id})}:null);
+          }
+          function retakeForm(id){
+            var g=S.grades.find(function(x){return x.id===id});if(!g)return;
+            openForm('<h3>Пересдача: '+esc(g.subject)+'</h3><div class="hint">Было: '+g.value+(g.note?' · '+esc(g.note):'')+'. Новая оценка заменит старую.</div>'+
+             '<label class="fld">Новая оценка<select id="f_value"><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2 (ещё не сдал)</option></select></label>'+
+             '<div class="err" id="f_err" role="alert" hidden></div><div class="acts"><button type="button" class="btn ghost" id="f_cancel">Отмена</button><button class="btn" type="button" id="f_save">Сохранить</button></div>',
+             function(){
+               var v=+$('#f_value').value;
+               S.grades=S.grades.map(function(x){if(x.id!==id)return x;var n=Object.assign({},x);n.note=(x.note?x.note+' · ':'')+'пересдача, было '+x.value;n.value=v;n.retake=v<=2;return n});
+               return true;
+             },null);
+          }
+
+          /* ---------- напоминание 15:00 по Москве ---------- */
+          function msk(){
+            try{
+              var p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()),o={};
+              p.forEach(function(x){o[x.type]=x.value});
+              return {date:o.year+'-'+o.month+'-'+o.day,min:(+o.hour%24)*60+(+o.minute)};
+            }catch(e){var u=new Date(Date.now()+3*36e5);return {date:u.toISOString().slice(0,10),min:u.getUTCHours()*60+u.getUTCMinutes()}}
+          }
+          function localTimeOf15(){
+            try{return new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit'}).format(new Date(Date.UTC(2026,0,15,12,0)))}catch(e){return ''}
+          }
+          function remindDue(){
+            if(!S.remind)return false;
+            var m=msk();
+            if(m.min<15*60||S.lastRemind===m.date)return false;
+            return openHw().length>0||retakes().length>0;
+          }
+          function renderRemind(){
+            var box=$('#remindBox');
+            if(!remindDue()){box.innerHTML='';return}
+            var hw=openHw().slice(0,6),rt=retakes();
+            var li=hw.map(function(h){var di=dueInfo(h.due);return '<li><b>'+esc(h.subject)+'</b>: '+esc(h.text)+' <i>('+di.t+')</i></li>'}).join('');
+            var rl=rt.map(function(g){return '<li>Пересдать <b>'+esc(g.subject)+'</b> (сейчас '+g.value+')</li>'}).join('');
+            box.innerHTML='<div class="remind" role="alert"><h3>15:00 · Время делать уроки</h3><ul>'+li+rl+'</ul><button class="btn" id="dismissRemind">Понятно</button></div>';
+          }
+
+          /* ---------- Android-приложение (если страница открыта внутри него) ---------- */
+          var NA=window.Android&&window.Android.getState?window.Android:null;
+          function summaryText(){
+            var hw=openHw().slice(0,6).map(function(h){return h.subject+': '+h.text+' ('+dueInfo(h.due).t+')'});
+            var rt=retakes().map(function(g){return 'Пересдать '+g.subject+' (сейчас '+g.value+')'});
+            return hw.concat(rt).join('\n');
+          }
+          function pushSummary(){if(NA){try{NA.setSummary(summaryText())}catch(e){}}}
+          function nstate(){try{return JSON.parse(NA.getState())}catch(e){return null}}
+          function nativeCard(){
+            if(!NA)return '';
+            var st=nstate();if(!st)return '';
+            function row(ok,t){return '<div class="sub">'+(ok?'✓ ':'✗ ')+t+'</div>'}
+            return '<div class="setting" style="flex-direction:column;align-items:stretch;gap:8px"><div class="title">Напоминания на телефоне</div>'+
+              row(st.enabled,'Каждый день в 15:00 по Москве (по твоему времени '+localTimeOf15()+')')+
+              row(st.notif,'Разрешение на уведомления')+row(st.exact,'Точный будильник')+row(st.battery,'Работа в фоне без ограничений')+
+              '<div class="acts" style="justify-content:flex-start">'+
+              '<button class="btn" id="nativeEnable">'+(st.enabled?'Проверить разрешения':'Включить')+'</button>'+
+              (st.battery?'':'<button class="btn ghost" id="nativeBattery">Разрешить фон</button>')+
+              '<button class="btn ghost" id="nativeTest">Тест</button>'+
+              (st.enabled?'<button class="btn danger" id="nativeOff">Выключить</button>':'')+'</div></div>';
+          }
+          window.__nativeResume=function(){if(!UI.widget&&dlg.hidden)render()};
+
+          /* ---------- виджет ---------- */
+          function renderWidget(){
+            var ti=todayIdx(),ls=ti<=5?lessonsFor(ti,currentEven()):[];
+            var m=now.getHours()*60+now.getMinutes();
+            var cur=ls.find(function(l){return toMin(l.start)<=m&&m<toMin(l.end)});
+            var nx=ls.find(function(l){return toMin(l.start)>m});
+            var head,big,sub='';
+            if(cur){head='Идёт сейчас';big=cur.subject;sub='До конца '+(toMin(cur.end)-m)+' мин · каб. '+(cur.room||'—')}
+            else if(nx){head='Дальше';big=nx.subject;sub='Через '+(toMin(nx.start)-m)+' мин, в '+nx.start+' · каб. '+(nx.room||'—')}
+            else{head=ls.length?'На сегодня всё':'Сегодня уроков нет';big=ls.length?'Уроки закончились':'Выходной'}
+            var hw=openHw().filter(function(h){return dueInfo(h.due).diff<=1}).slice(0,5);
+            var rt=retakes();
+            var h='<div class="widget"><div class="sec-head"><div class="eyebrow">'+(currentEven()?'Чётная':'Нечётная')+' неделя · '+now.getDate()+' '+MONTHS[now.getMonth()]+'</div><button class="pill" id="closeWidget">Закрыть</button></div>'+
+             '<div class="next"><div class="eyebrow">'+head+'</div><div class="t">'+esc(big)+'</div><div style="font-size:13px;color:var(--hero-mute)">'+esc(sub)+'</div></div>';
+            if(ls.length){h+='<div><h4>Сегодня</h4>'+ls.map(function(l){return '<div class="row"><time>'+esc(l.start)+'</time>'+dot(l.subject)+'<span>'+esc(l.subject)+'</span></div>'}).join('')+'</div>'}
+            if(hw.length){h+='<div><h4>Домашка на завтра</h4>'+hw.map(function(x){return '<div class="row">'+dot(x.subject)+'<span><b>'+esc(x.subject)+'</b>: '+esc(x.text)+'</span></div>'}).join('')+'</div>'}
+            if(rt.length){h+='<div><h4>Пересдать</h4>'+rt.map(function(g){return '<div class="row">'+dot(g.subject)+'<span>'+esc(g.subject)+' ('+g.value+')</span></div>'}).join('')+'</div>'}
+            return h+'</div>';
+          }
+
+          /* ---------- поля формы и диалог ---------- */
+          function subjField(val){
+            var list=subjects();
+            var o=(val||!list.length?'':'<option value="">Выбери предмет</option>')+list.map(function(x){return '<option value="'+esc(x)+'"'+(x===val?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'<option value="__new"'+(!list.length?' selected':'')+'>Другой предмет…</option>';
+            return '<label class="fld">Предмет<select id="f_sel">'+o+'</select></label><label class="fld" id="f_newwrap"'+(list.length?' hidden':'')+'>Название предмета<input id="f_subject" placeholder="Например, Математика"></label>';
+          }
+          function getSubject(){var v=$('#f_sel').value;return v==='__new'?$('#f_subject').value.trim():v}
+          document.addEventListener('change',function(e){
+            var t=e.target;
+            if(t.id==='f_sel'){var w=$('#f_newwrap');w.hidden=t.value!=='__new';if(!w.hidden)$('#f_subject').focus()}
+            if(t.id==='f_value'&&$('#f_retake')){$('#f_retake').checked=+t.value<=2}
+            if(t.id==='remindToggle'){S.remind=t.checked;commit()}
+            if(t.dataset&&t.dataset.done){var h=S.hw.find(function(x){return x.id===t.dataset.done});h.done=t.checked;commit()}
+          });
+          var dlg=$('#dlg'),form=$('#form'),onSubmit=null;
+          function closeDlg(){dlg.hidden=true}
+          function openForm(html,submit,del){
+            form.innerHTML=html;onSubmit=submit;
+            $('#f_cancel').onclick=closeDlg;
+            if(del){$('#f_del').onclick=function(){del();commit();closeDlg()}}
+            dlg.hidden=false;
+          }
+          function doSave(){if(!onSubmit)return;var res=onSubmit(),er=$('#f_err');
+            if(res===true){S.sample=false;commit();closeDlg()}else if(er){er.textContent=res||'Заполни все поля.';er.hidden=false}}
+          form.addEventListener('submit',function(e){e.preventDefault();doSave()});
+          dlg.addEventListener('click',function(e){if(e.target===dlg)closeDlg()});
+          document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDlg()});
+
+          /* ---------- рендер ---------- */
+          function commit(){save();render()}
+          function render(){
+            tick();
+            $('#dNum').textContent=now.getDate();
+            $('#dTxt').innerHTML=now.toLocaleDateString('ru-RU',{weekday:'long'})+'<br>'+MONTHS[now.getMonth()];
+            var ti=todayIdx(),todayN=ti<=5?lessonsFor(ti,currentEven()).length:0,o=openHw().length,r=retakes().length;
+            $('#stats').innerHTML='<div class="stat"><b>'+todayN+'</b> '+(todayN===1?'урок':'уроков')+' сегодня</div><div class="stat"><b>'+o+'</b> ДЗ</div>'+(r?'<div class="stat alert"><b>'+r+'</b> пересдать</div>':'');
+            var w=UI.widget,sched=UI.tab==='sched';
+            $('#weekctl').hidden=!sched;
+            $('#hero').hidden=w;
+            $('nav.tabs').hidden=w;
+            $('#wEven').setAttribute('aria-pressed',UI.even);$('#wOdd').setAttribute('aria-pressed',!UI.even);
+            var cur=currentEven();$('#wEven .now').hidden=!cur;$('#wOdd .now').hidden=cur;
+            renderRemind();
+            var html=w?renderWidget():(UI.tab==='sched'?renderSched():UI.tab==='hw'?renderHw():renderGr());
+            if(S.sample&&!w)html='<div class="notice"><span>Здесь пример. Замени его своими данными.</span><button class="link" id="clearAll">Очистить пример</button></div>'+html;
+            $('#view').innerHTML=html;
+            document.querySelectorAll('nav.tabs button').forEach(function(b){b.setAttribute('aria-current',b.dataset.tab===UI.tab)});
+            var late=S.hw.filter(function(h){return !h.done&&h.due&&dueInfo(h.due).c==='late'}).length;
+            var b1=$('#hwBadge');b1.hidden=!late;b1.textContent=late;
+            var b2=$('#grBadge');b2.hidden=!r;b2.textContent=r;
+            pushSummary();
+          }
+          document.addEventListener('click',function(e){
+            var t=e.target.closest&&e.target.closest('button');if(!t)return;
+            var d=t.dataset||{};
+            if(d.tab){UI.tab=d.tab;render();window.scrollTo(0,0);return}
+            if(t.id==='f_save'){doSave();return}
+            if(NA&&t.id==='nativeEnable'){pushSummary();NA.enable(15,0);setTimeout(render,1500);return}
+            if(NA&&t.id==='nativeBattery'){NA.batteryOptimization();return}
+            if(NA&&t.id==='nativeTest'){pushSummary();NA.test();return}
+            if(NA&&t.id==='nativeOff'){NA.disable();setTimeout(render,300);return}
+            if(t.id==='openWidget'){UI.widget=true;render();window.scrollTo(0,0);return}
+            if(t.id==='closeWidget'){UI.widget=false;render();return}
+            if(t.id==='dismissRemind'){S.lastRemind=msk().date;commit();return}
+            if(t.id==='wEven'){UI.even=true;render();return}
+            if(t.id==='wOdd'){UI.even=false;render();return}
+            if(t.id==='flip'){var was=currentEven()===UI.even;S.flip=!S.flip;UI.even=was?currentEven():!currentEven();commit();return}
+            if(d.day!==undefined&&t.closest('.days')){UI.day=+d.day;render();return}
+            if(t.id==='addLesson'){lessonForm();return}
+            if(d.edit){lessonForm(d.edit);return}
+            if(d.hwfor){var l=S.lessons.find(function(x){return x.id===d.hwfor});hwForm(null,l&&l.subject);return}
+            if(t.id==='addHw'){hwForm();return}
+            if(d.hwedit){hwForm(d.hwedit);return}
+            if(t.id==='clearDone'){S.hw=S.hw.filter(function(h){return !h.done});commit();return}
+            if(t.id==='addGr'){grForm();return}
+            if(d.gedit){grForm(d.gedit);return}
+            if(d.retake){retakeForm(d.retake);return}
+            if(d.addfor){grForm(null,d.addfor);return}
+            if(t.id==='clearAll'){S={sample:false,flip:S.flip,remind:S.remind,lastRemind:S.lastRemind,lessons:[],hw:[],grades:[]};commit();return}
+          });
+          render();
+          setInterval(function(){if(dlg.hidden)render()},30000);
+          })();
+          </script>
+          </body>
+          </html>
+          FILE_15_END
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moy-dnevnik-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
